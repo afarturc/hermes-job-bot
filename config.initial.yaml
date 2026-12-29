@@ -1,8 +1,13 @@
-# The bot uses the skills in this repository, which are mounted read-only.
-# write_approval makes it ask before creating or changing skills of its own.
+# The bot uses the skills in this repository and can propose changes to them.
+# write_approval holds every change until you approve it with /proposals.
 skills:
   external_dirs:
     - /jobbot/skills
   write_approval: true
 approvals:
   mode: manual
+agent:
+  clarify_timeout: 600
+plugins:
+  enabled:
+    - proposals

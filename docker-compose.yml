@@ -18,5 +18,8 @@ services:
       - ./hermes-data:/opt/data
       - ./profile:/jobbot/profile:ro
       - ./scripts:/jobbot/scripts:ro
-      - ./skills:/jobbot/skills:ro
+      # Writable so that approved proposals can be applied. write_approval stays on.
+      - ./skills:/jobbot/skills
       - ./data:/jobbot/data
+      # Read-only, so the bot cannot change its own approval screen.
+      - ./plugins/proposals:/opt/data/plugins/proposals:ro

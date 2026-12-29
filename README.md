@@ -64,6 +64,21 @@ Use an API key created only for this bot, with a spending limit.
 - In the thread: "generate the CV", "I applied", "I have an interview on the 12th".
 - "list my applications" shows everything.
 
+## Approving what the bot learns
+
+The bot can propose changes to its own skills after a conversation. Nothing changes until you approve it.
+
+Run `/proposals` in Discord. The bot explains each change in plain language and shows buttons to approve, reject or choose one by one. **Show exact text** displays what is removed and added, without going through the model. The explanation uses one model call per proposal.
+
+The bot does not notify you about proposals it creates on its own, so run the command from time to time. To undo a change:
+
+```
+docker exec -u hermes hermes-job-bot hermes curator ledger
+docker exec -u hermes hermes-job-bot hermes curator rollback <id>
+```
+
+Approved changes edit the files in `skills/`, so they also show up in `git diff`.
+
 ## Commands
 
 ```
@@ -72,6 +87,13 @@ docker compose down               stop
 docker compose up -d              start
 docker compose restart            reload after changing a skill
 python3 tests/test_scripts.py     test the scripts (needs Chromium or Chrome)
+```
+
+To test `/proposals`, which needs Hermes:
+
+```
+docker run --rm -i --network none --user hermes --entrypoint python3 -w /opt/hermes \
+  -v "$PWD/plugins:/plugins:ro" nousresearch/hermes-agent:latest - < tests/test_proposals.py
 ```
 
 To change the model, stop the bot first. Otherwise the model wizard and the bot compete for the same data folder:
@@ -93,7 +115,8 @@ docker compose up -d
 |---|---|---|---|
 | `profile.example/` | Fictional candidate | Not mounted | Yes |
 | `profile/` | Your facts and contacts | No | No |
-| `skills/` | Bot instructions | No | Yes |
+| `skills/` | Bot instructions | With your approval | Yes |
+| `plugins/` | The `/proposals` command | No | Yes |
 | `scripts/` | Tracker, validation and PDF | No | Yes |
 | `data/` | Database, answers and CVs | Yes | No |
 | `hermes-data/` | Hermes configuration, keys and memory | Yes | No |
@@ -103,6 +126,7 @@ docker compose up -d
 - The container only sees the folders listed in `docker-compose.yml`, and publishes no ports.
 - The bot does not apply to jobs or contact anyone.
 - It reads third-party pages and has access to the AI key and the Discord token. The skills tell it to ignore instructions in job ads, but that is not a technical barrier. If something looks wrong, run `docker compose down` and replace both credentials.
+- Approval covers the Hermes skill tool. `skills/` is writable, so a terminal command could also change it. Reject any command that touches `/jobbot/skills`.
 - The skills tell the model not to read `contact.json`. This is also an instruction, not a block.
 - Your profile and the job ads are sent to the AI provider you choose.
 - If you fork this repository, check `git status` before you commit. Your profile, data and keys are in `.gitignore`.
