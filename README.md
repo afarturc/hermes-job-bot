@@ -1,0 +1,107 @@
+# Hermes job bot
+
+A personal Discord bot that assesses job ads against your real experience and writes tailored one-page CVs. It runs on [Hermes Agent](https://github.com/NousResearch/hermes-agent) in Docker.
+
+Paste a job link in a channel. The bot opens a thread, tells you whether the job makes sense, generates the CV when you ask for it, and tracks the application.
+
+## How it works
+
+1. You write your experience in `profile/profile.md` as a table of facts, each with an ID.
+2. The model reads the ad, compares it with those facts and recommends Apply, Maybe or No.
+3. For a CV, the model writes only the text, and every sentence must cite fact IDs.
+4. `scripts/cv.py` validates that text, adds your fixed details and contacts, and prints the PDF with Chromium.
+
+The script refuses to create the PDF if it finds:
+
+- a fact that does not exist, is not confirmed or belongs to another section
+- a number that is not in the cited facts
+- a skill that is not in your profile, or a term you have forbidden
+- a project without exactly 2 bullets
+- more than one page
+
+It cannot detect exaggerated wording. The bot shows each bullet next to its source facts, so **read that review before you send a CV**.
+
+## Requirements
+
+- Linux with Docker and Docker Compose, usable without sudo
+- About 6 GB of disk space for the Hermes image
+- A Discord account and an API key from an AI provider that Hermes supports
+
+## Setup
+
+### 1. Create the Discord bot
+
+1. Create a private server with a text channel for jobs.
+2. Create an application at https://discord.com/developers/applications and open **Bot**.
+3. Enable **Message Content Intent** and **Server Members Intent**.
+4. Press **Reset Token** and copy the token. Do not share it or paste it in a chat.
+5. In **OAuth2**, use the URL generator with the scopes `bot` and `applications.commands`. Permissions: view channels, send messages, create public threads, send messages in threads, attach files, embed links, read message history and add reactions. Open the generated link and invite the bot.
+6. In Discord, enable **Developer Mode** under Settings, Advanced. Right-click to copy your user ID and the channel ID.
+
+### 2. Write your profile
+
+```
+./install.sh
+```
+
+The first run creates `profile/` from a fictional example and stops. Edit its three files:
+
+| File | Contents |
+|---|---|
+| `profile.md` | Your facts, skills and job preferences |
+| `cv_base.json` | Education, job title, project titles and other fixed CV details |
+| `contact.json` | Name and contact details |
+
+### 3. Install
+
+Run `./install.sh` again. It asks for the token, the two IDs and the AI provider. You can run it again later without losing data.
+
+Use an API key created only for this bot, with a spending limit.
+
+## Usage
+
+- Paste a job link, or the text of the ad, in the channel. One per message.
+- In the thread: "generate the CV", "I applied", "I have an interview on the 12th".
+- "list my applications" shows everything.
+
+## Commands
+
+```
+docker compose logs -f            see what it is doing
+docker compose down               stop
+docker compose up -d              start
+docker compose restart            reload after changing a skill
+python3 tests/test_scripts.py     test the scripts (needs Chromium or Chrome)
+```
+
+To change the model, stop the bot first. Otherwise the model wizard and the bot compete for the same data folder:
+
+```
+docker compose down
+docker compose run --rm hermes model
+docker compose up -d
+```
+
+## Folders
+
+| Folder | Contents | Can the bot change it? | In Git? |
+|---|---|---|---|
+| `profile.example/` | Fictional candidate | Not mounted | Yes |
+| `profile/` | Your facts and contacts | No | No |
+| `skills/` | Bot instructions | No | Yes |
+| `scripts/` | Tracker, validation and PDF | No | Yes |
+| `data/` | Database, answers and CVs | Yes | No |
+| `hermes-data/` | Hermes configuration, keys and memory | Yes | No |
+
+## Security and privacy
+
+- The container only sees the folders listed in `docker-compose.yml`, and publishes no ports.
+- The bot does not apply to jobs or contact anyone.
+- It reads third-party pages and has access to the AI key and the Discord token. The skills tell it to ignore instructions in job ads, but that is not a technical barrier. If something looks wrong, run `docker compose down` and replace both credentials.
+- The skills tell the model not to read `contact.json`. This is also an instruction, not a block.
+- Your profile and the job ads are sent to the AI provider you choose.
+- If you fork this repository, check `git status` before you commit. Your profile, data and keys are in `.gitignore`.
+
+## Third-party files
+
+`scripts/fonts/` contains Liberation Sans. See `scripts/fonts/LICENSE`.

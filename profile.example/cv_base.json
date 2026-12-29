@@ -1,0 +1,15 @@
+{
+  "education": [
+    {"title": "MSc in Computer Science", "place": "Example University", "dates": "2023 to 2025", "note": "Thesis: Caching Strategies for Read-Heavy Web Services"},
+    {"title": "BSc in Computer Science", "place": "Example University", "dates": "2020 to 2023"}
+  ],
+  "experience": {"title": "Software Engineer", "place": "Example Company (Remote)", "dates": "09/2023 to Present", "prefix": "EXP"},
+  "projects": {
+    "scanner": {"title": "Web Security Testing", "note": "Coursework, pair project", "prefix": "SCAN"},
+    "monitoring": {"title": "Log Monitoring Pipeline", "note": "Coursework, group project", "prefix": "MON"},
+    "marketplace": {"title": "Second-Hand Marketplace", "note": "Personal project", "prefix": "MKT"}
+  },
+  "languages": "English (native), Spanish (fluent)",
+  "certificates": ["Example Cloud Practitioner"],
+  "forbidden_terms": ["SecretClient"]
+}

@@ -1,0 +1,8 @@
+# Personal data and secrets. Never commit these.
+/profile/
+/data/
+/hermes-data/
+.env
+*.pdf
+__pycache__/
+*.swp

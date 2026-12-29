@@ -1,0 +1,8 @@
+# The bot uses the skills in this repository, which are mounted read-only.
+# write_approval makes it ask before creating or changing skills of its own.
+skills:
+  external_dirs:
+    - /jobbot/skills
+  write_approval: true
+approvals:
+  mode: manual

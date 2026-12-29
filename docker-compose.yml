@@ -1,0 +1,20 @@
+services:
+  hermes:
+    image: nousresearch/hermes-agent:latest
+    container_name: hermes-job-bot
+    restart: unless-stopped
+    command: ["gateway", "run"]
+    environment:
+      HERMES_UID: "${HERMES_UID:?run ./install.sh}"
+      HERMES_GID: "${HERMES_GID:?run ./install.sh}"
+      HERMES_MEDIA_ALLOW_DIRS: /jobbot/data/cvs
+      # The image only allows writes to /opt/data. The skills write to /jobbot/data.
+      HERMES_WRITE_SAFE_ROOT: /opt/data:/jobbot/data
+      TZ: "${TZ:-UTC}"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./hermes-data:/opt/data
+      - ./profile:/jobbot/profile:ro
+      - ./scripts:/jobbot/scripts:ro
+      - ./skills:/jobbot/skills:ro
+      - ./data:/jobbot/data
