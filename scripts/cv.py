@@ -1,5 +1,5 @@
 """Validates CV content against the profile and renders the PDF. Usage: cv.py JOB_NUM FILE.json"""
-import base64, html, re, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 from contextlib import closing
 from pathlib import Path
 import jobs
@@ -68,61 +68,61 @@ def validate(d, base):
         raise BotError("The CV was not generated:\n- " + "\n- ".join(errors))
     return fs
 
-CSS = """@page{size:A4;margin:12mm 14mm}*{box-sizing:border-box}
-body{font:10pt/1.36 CV;color:#111;margin:0}
-h1{font-size:20pt;line-height:1.1;margin:0 0 3pt;color:#0a3d62}.contact{font-size:9.5pt;margin-bottom:4pt}
-h2{font-size:10.5pt;color:#0a3d62;border-bottom:1px solid #4a90b0;margin:9pt 0 4pt;padding-bottom:1pt}
-.l{display:flex;justify-content:space-between;gap:12pt}.l b{font-size:10.5pt}.n{color:#333;font-size:9.5pt}
-.e{margin-bottom:5pt;break-inside:avoid}p{margin:0}ul{margin:1pt 0 0;padding-left:13pt}li{margin:0 0 1pt}"""
+TEMPLATE = Path(__file__).parent / "template"
+SPECIAL = {"\\": r"\textbackslash{}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}", "<": r"\textless{}", ">": r"\textgreater{}",
+             **{c: "\\" + c for c in "&%$#_{}"}}
 
-def fonts():
-    """The Hermes image ships no fonts, so they are embedded in the HTML."""
-    return "".join("@font-face{font-family:CV;font-weight:%s;src:url(data:font/ttf;base64,%s)}" % (
-        weight, base64.b64encode((Path(__file__).parent / "fonts" / f"LiberationSans-{n}.ttf").read_bytes()).decode())
-        for weight, n in ((400, "Regular"), (700, "Bold")))
+def tex(t):
+    """Plain text for LaTeX. Nothing the model writes can be read as a command."""
+    t = "".join(SPECIAL.get(c, c) for c in " ".join(str(t).split()))
+    return re.sub(r"([-`',])(?=\1)", r"\1{}", t)
 
-def page(d, base, c):
-    e = html.escape
-    def entry(title, right, note, bullets=()):
-        ul = "<ul>" + "".join(f"<li>{e(b['text'])}</li>" for b in bullets) + "</ul>" if bullets else ""
-        return f'<div class="e"><div class="l"><b>{e(title)}</b><span class="n">{e(right)}</span></div><p class="n">{e(note)}</p>{ul}</div>'
+def entry(title, sub, dates, bullets=(), note=""):
+    s = f"\\cvitem{{{tex(title)}}}{{{tex(sub)}}}{{{tex(dates)}}}\n"
+    if bullets:
+        s += "\\begin{itemize}\n" + "".join(f"  \\item{{}}{tex(b['text'])}\n" for b in bullets) + "\\end{itemize}\n"
+    return s + (tex(note) + "\\par\\vspace{3pt}\n" if note else "")
+
+def document(d, base, c):
     x, names = base["experience"], allowed_skills()
-    edu = "".join(entry(i["title"], i["dates"], i["place"]) + (f'<p style="margin:-4pt 0 5pt">{e(i["note"])}</p>' if i.get("note") else "") for i in base["education"])
-    proj = "".join(entry(base["projects"][p["id"]]["title"], "", base["projects"][p["id"]]["note"], p["bullets"]) for p in d["projects"])
-    contact = "<br>".join(" | ".join(map(e, line)) for line in (
-        (c["email"], c["phone"], c["location"]), ("linkedin.com/in/" + c["linkedin"], "github.com/" + c["github"])))
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>{e(c['name'])} CV</title><style>{fonts()}{CSS}</style><body>
-<h1>{e(c['name'])}</h1><div class="contact">{contact}</div>
-<h2>SUMMARY</h2><p>{e(d['summary']['text'])}</p>
-<h2>EDUCATION</h2>{edu}
-<h2>PROJECTS</h2>{proj}
-<h2>PROFESSIONAL EXPERIENCE</h2>{entry(x['title'], x['dates'], x['place'], d['experience'])}
-<h2>SKILLS</h2><p>{e(' | '.join(names[s.lower()] for s in d['skills']))}</p>
-<h2>LANGUAGES</h2><p>{e(base['languages'])}</p>
-<h2>CERTIFICATES</h2><p>{e(', '.join(base['certificates']))}</p></body></html>"""
-
-def chromium():
-    pinned = Path("/etc/hermes/chromium-executable-path")
-    if pinned.exists():
-        return pinned.read_text().strip()
-    for n in ("chromium", "google-chrome", "chromium-browser"):
-        if shutil.which(n):
-            return shutil.which(n)
-    raise BotError("Chromium not found.")
+    join = "\n\\vspace{3pt}\n\n".join
+    values = {
+        "NAME": tex(c["name"]), "LOCATION": tex(c["location"]), "EMAIL": tex(c["email"]), "PHONE": tex(c["phone"]),
+        "LINKEDIN": tex(c["linkedin"]), "GITHUB": tex(c["github"]), "SUMMARY": tex(d["summary"]["text"]),
+        "EXPERIENCE": entry(x["title"], x["place"], x["dates"], d["experience"]),
+        "PROJECTS": join(entry(base["projects"][p["id"]]["title"], base["projects"][p["id"]]["note"], "", p["bullets"]) for p in d["projects"]),
+        "SKILLS": tex(", ".join(names[s.lower()] for s in d["skills"])),
+        "EDUCATION": join(entry(i["title"], i["place"], i["dates"], note=i.get("note", "")) for i in base["education"]),
+        "CERTIFICATES": tex(", ".join(base["certificates"])), "LANGUAGES": tex(base["languages"])}
+    template = (TEMPLATE / "cv.tex").read_text(encoding="utf-8")
+    code = "\n".join(l for l in template.splitlines() if not l.lstrip().startswith("%"))
+    found = re.findall(r"<<([A-Z]+)>>", code)
+    if set(found) != set(values):
+        raise BotError("The template has missing or unknown placeholders: " + ", ".join(sorted(set(found) ^ set(values))))
+    return re.sub(r"<<([A-Z]+)>>", lambda m: values[m[1]], code)
 
 def render_pdf(text, target):
+    """Compiles with pdflatex, without shell access or files outside the temporary folder and LaTeX."""
+    if not shutil.which("pdflatex"):
+        raise BotError("LaTeX is missing. Run ./install.sh to build the bot image.")
     with tempfile.TemporaryDirectory() as t:
-        source, output = Path(t, "cv.html"), Path(t, "cv.pdf")
-        source.write_text(text, encoding="utf-8")
-        r = subprocess.run([chromium(), "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", f"--user-data-dir={t}/p",
-                            "--no-pdf-header-footer", f"--print-to-pdf={output}", source.as_uri()], capture_output=True, text=True, timeout=90)
-        if not output.exists():
-            raise BotError("Chromium did not produce the PDF: " + r.stderr[-400:])
-        content = output.read_bytes()
-        n = len(re.findall(rb"/Type\s*/Page\b", content))
-        if n != 1:
-            raise BotError(f"The CV has {n} pages. Shorten the bullets or the summary, or drop a project.")
-        target.write_bytes(content)
+        shutil.copy(TEMPLATE / "altacv.cls", t)
+        Path(t, "cv.tex").write_text(text, encoding="utf-8")
+        env = {"PATH": os.environ.get("PATH", ""), "HOME": t, "TEXMFVAR": t + "/var", "openin_any": "p", "openout_any": "p"}
+        try:
+            subprocess.run(["pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "cv.tex"],
+                           cwd=t, env=env, capture_output=True, timeout=90)
+        except subprocess.TimeoutExpired:
+            raise BotError("LaTeX took too long.")
+        log = Path(t, "cv.log").read_text(encoding="utf-8", errors="replace") if Path(t, "cv.log").exists() else ""
+        pages = re.search(r"Output written on cv\.pdf \((\d+) page", log)
+        if not pages:
+            error = re.search(r"^! .*(?:\n.*){0,3}", log, re.M)
+            raise BotError("LaTeX did not produce the PDF: " + (error[0] if error else log[-400:]))
+        if pages[1] != "1":
+            raise BotError(f"The CV has {pages[1]} pages. Shorten the bullets or the summary, or drop a project.")
+        target.write_bytes(Path(t, "cv.pdf").read_bytes())
+        target.with_suffix(".tex").write_text(text, encoding="utf-8")
 
 def main(a):
     if len(a) != 2:
@@ -138,11 +138,11 @@ def main(a):
         while (folder / f"{name}_v{k}.pdf").exists():
             k += 1
         target = folder / f"{name}_v{k}.pdf"
-        render_pdf(page(d, base, contact), target)
+        render_pdf(document(d, base, contact), target)
         db.execute("UPDATE jobs SET cv = ? WHERE id = ?", (str(target), job["id"]))
         if job["status"] == "assessed":
             jobs.set_status(db, job["id"], "cv-generated")
-    print(f"PDF: {target}\n\nREVIEW")
+    print(f"PDF: {target}\nLaTeX: {target.with_suffix('.tex')}\n\nREVIEW")
     items = [("Summary", d["summary"])] + [("Experience", b) for b in d["experience"]] + [(p["id"], b) for p in d["projects"] for b in p["bullets"]]
     for where, b in items:
         print(f'\n[{where}] {b["text"]}')

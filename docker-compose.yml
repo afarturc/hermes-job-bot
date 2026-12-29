@@ -1,6 +1,7 @@
 services:
   hermes:
-    image: nousresearch/hermes-agent:latest
+    build: ./image
+    image: hermes-job-bot:local
     container_name: hermes-job-bot
     restart: unless-stopped
     command: ["gateway", "run"]

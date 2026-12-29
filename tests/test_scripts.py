@@ -62,6 +62,12 @@ out = run("cv.py", 1, cv(lambda d: d["skills"].append("Kubernetes")))
 assert "REVIEW" in out and "SCAN2:" in out and "Alex_Example_CV_Example_Ltd_1_v1.pdf" in out
 assert "cv-generated" in run("jobs.py", "list")
 assert "_v2.pdf" in run("cv.py", 1, file(CV))
+# Special characters and LaTeX commands come out as text and are never executed.
+dirty = r"Tested 100% of A&B_C #1 {x} $y ~ ^ \input{/etc/passwd} \write18{id} <<NAME>> -- [z]"
+run("answers.py", "add", file({"text": "Tested 100% of 1 app and 18 others"}))
+out = run("cv.py", 1, cv(lambda d: d["summary"].update(text=dirty, facts=["R2"])))
+source = Path(out.split("LaTeX: ")[1].splitlines()[0]).read_text()
+assert r"\textbackslash{}input\{/etc/passwd\}" in source and r"\textless{}\textless{}NAME" in source and r"100\%" in source
 run("jobs.py", "status", 1, "applied")
 run("jobs.py", "status", 1, "invented", fails="Invalid status")
 run("jobs.py", "status", 9, "applied", fails="There is no job")

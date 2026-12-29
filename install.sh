@@ -42,8 +42,8 @@ DISCORD_FREE_RESPONSE_AUTO_THREAD=true
 EOF
 fi
 
-echo "Downloading Hermes..."
-docker compose pull
+echo "Downloading Hermes and adding LaTeX. The first time takes several minutes..."
+docker compose build --pull
 
 if [ ! -f hermes-data/.model-ok ]; then
   # A running bot and the model wizard would fight over the same data folder.

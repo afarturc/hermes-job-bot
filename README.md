@@ -9,7 +9,7 @@ Paste a job link in a channel. The bot opens a thread, tells you whether the job
 1. You write your experience in `profile/profile.md` as a table of facts, each with an ID.
 2. The model reads the ad, compares it with those facts and recommends Apply, Maybe or No.
 3. For a CV, the model writes only the text, and every sentence must cite fact IDs.
-4. `scripts/cv.py` validates that text, adds your fixed details and contacts, and prints the PDF with Chromium.
+4. `scripts/cv.py` validates that text, adds your fixed details and contacts, and compiles the PDF with LaTeX.
 
 The script refuses to create the PDF if it finds:
 
@@ -24,7 +24,7 @@ It cannot detect exaggerated wording. The bot shows each bullet next to its sour
 ## Requirements
 
 - Linux with Docker and Docker Compose, usable without sudo
-- About 6 GB of disk space for the Hermes image
+- About 7 GB of disk space for the image (Hermes plus LaTeX)
 - A Discord account and an API key from an AI provider that Hermes supports
 
 ## Setup
@@ -79,6 +79,12 @@ docker exec -u hermes hermes-job-bot hermes curator rollback <id>
 
 Approved changes edit the files in `skills/`, so they also show up in `git diff`.
 
+## Changing the CV design
+
+Edit `scripts/template/cv.tex`. You can change colours, sizes, headings and the section order, as long as you keep every `<<PLACEHOLDER>>`. The template uses the AltaCV class.
+
+Each PDF is saved in `data/cvs/` with its `.tex` source. To adjust one by hand, compile that file next to `scripts/template/altacv.cls`.
+
 ## Commands
 
 ```
@@ -86,7 +92,8 @@ docker compose logs -f            see what it is doing
 docker compose down               stop
 docker compose up -d              start
 docker compose restart            reload after changing a skill
-python3 tests/test_scripts.py     test the scripts (needs Chromium or Chrome)
+./install.sh                      update Hermes and rebuild the image
+python3 tests/test_scripts.py     test the scripts (needs pdflatex and the template packages)
 ```
 
 To test `/proposals`, which needs Hermes:
@@ -133,4 +140,4 @@ docker compose up -d
 
 ## Third-party files
 
-`scripts/fonts/` contains Liberation Sans. See `scripts/fonts/LICENSE`.
+`scripts/template/altacv.cls` is [AltaCV](https://github.com/liantze/AltaCV) by LianTze Lim, under the LaTeX Project Public License 1.3 or later.
