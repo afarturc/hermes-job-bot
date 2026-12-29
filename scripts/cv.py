@@ -49,18 +49,18 @@ def validate(d, base):
     for i, b in enumerate(exp, 1):
         sentence(f"experience {i}", b, base["experience"]["prefix"])
     projects = d.get("projects") or []
-    if not 2 <= len(projects) <= 4 or len({p.get("id") for p in projects}) != len(projects):
-        errors.append("projects: 2 to 4, without repeats.")
+    if len(projects) != 2 or len({p.get("id") for p in projects}) != 2:
+        errors.append("projects: exactly 2, without repeats.")
     for p in projects:
         if p.get("id") not in base["projects"]:
             errors.append(f'unknown project: {p.get("id")}. Use: {", ".join(base["projects"])}')
             continue
-        if len(p.get("bullets") or []) != 2:
-            errors.append(f'{p["id"]}: must have exactly 2 bullets.')
+        if not 3 <= len(p.get("bullets") or []) <= 4:
+            errors.append(f'{p["id"]}: must have 3 or 4 bullets.')
         for i, b in enumerate(p.get("bullets") or [], 1):
             sentence(f'{p["id"]} {i}', b, base["projects"][p["id"]]["prefix"])
-    if not 6 <= len(d.get("skills") or []) <= 22:
-        errors.append("skills: 6 to 22.")
+    if not 6 <= len(d.get("skills") or []) <= 14:
+        errors.append("skills: 6 to 14.")
     for s in d.get("skills") or []:
         if s.lower() not in allowed:
             errors.append(f"skill not in the profile: {s}.")
@@ -77,23 +77,36 @@ def tex(t):
     t = "".join(SPECIAL.get(c, c) for c in " ".join(str(t).split()))
     return re.sub(r"([-`',])(?=\1)", r"\1{}", t)
 
-def entry(title, sub, dates, bullets=(), note=""):
-    s = f"\\cvitem{{{tex(title)}}}{{{tex(sub)}}}{{{tex(dates)}}}\n"
+def linked(name, url=None):
+    """Plain text, with a link if there is an address."""
+    if not url:
+        return tex(name)
+    if not re.fullmatch(r"https://[\w.-]+(?:/[\w./?=&%#+-]*)?", url, re.A):
+        raise BotError(f"Invalid link in {name}: {url}")
+    return "\\cvlink{%s}{%s}" % (re.sub(r"([%#&_])", r"\\\1", url), tex(name))
+
+def certificate(c):
+    """A certificate is a name, or {"name", "url"} to show a link."""
+    return linked(c) if isinstance(c, str) else linked(c["name"], c["url"])
+
+def entry(title, sub, dates, bullets=(), note="", url=None):
+    s = f"\\cvitem{{{linked(title, url)}}}{{{tex(sub)}}}{{{tex(dates)}}}\n"
     if bullets:
         s += "\\begin{itemize}\n" + "".join(f"  \\item{{}}{tex(b['text'])}\n" for b in bullets) + "\\end{itemize}\n"
     return s + (tex(note) + "\\par\\vspace{3pt}\n" if note else "")
 
 def document(d, base, c):
     x, names = base["experience"], allowed_skills()
-    join = "\n\\vspace{3pt}\n\n".join
+    chosen = {p["id"] for p in d["projects"]}
+    join = "\n\\entrygap\n\n".join
     values = {
         "NAME": tex(c["name"]), "LOCATION": tex(c["location"]), "EMAIL": tex(c["email"]), "PHONE": tex(c["phone"]),
         "LINKEDIN": tex(c["linkedin"]), "GITHUB": tex(c["github"]), "SUMMARY": tex(d["summary"]["text"]),
         "EXPERIENCE": entry(x["title"], x["place"], x["dates"], d["experience"]),
-        "PROJECTS": join(entry(base["projects"][p["id"]]["title"], base["projects"][p["id"]]["note"], "", p["bullets"]) for p in d["projects"]),
-        "SKILLS": tex(", ".join(names[s.lower()] for s in d["skills"])),
-        "EDUCATION": join(entry(i["title"], i["place"], i["dates"], note=i.get("note", "")) for i in base["education"]),
-        "CERTIFICATES": tex(", ".join(base["certificates"])), "LANGUAGES": tex(base["languages"])}
+        "PROJECTS": join(entry(base["projects"][p["id"]]["title"], base["projects"][p["id"]]["note"], "", p["bullets"], url=base["projects"][p["id"]].get("url")) for p in d["projects"]),
+        "SKILLS": "\\skillsep\n".join("\\mbox{%s}" % tex(names[s.lower()]) for s in d["skills"]),
+        "EDUCATION": join(entry(i["title"], i["place"], i["dates"], note="" if i.get("note_in_project") in chosen else i.get("note", "")) for i in base["education"]),
+        "CERTIFICATES": ", ".join(map(certificate, base["certificates"])), "LANGUAGES": tex(base["languages"])}
     template = (TEMPLATE / "cv.tex").read_text(encoding="utf-8")
     code = "\n".join(l for l in template.splitlines() if not l.lstrip().startswith("%"))
     found = re.findall(r"<<([A-Z]+)>>", code)
@@ -120,7 +133,7 @@ def render_pdf(text, target):
             error = re.search(r"^! .*(?:\n.*){0,3}", log, re.M)
             raise BotError("LaTeX did not produce the PDF: " + (error[0] if error else log[-400:]))
         if pages[1] != "1":
-            raise BotError(f"The CV has {pages[1]} pages. Shorten the bullets or the summary, or drop a project.")
+            raise BotError(f"The CV has {pages[1]} pages. Shorten the bullets or the summary, or use 3 bullets per project.")
         target.write_bytes(Path(t, "cv.pdf").read_bytes())
         target.with_suffix(".tex").write_text(text, encoding="utf-8")
 

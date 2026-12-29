@@ -29,9 +29,9 @@ This file is the single source of truth for assessing jobs and generating CVs.
 ## CV rules
 
 - One page.
-- Projects have a plain title and exactly 2 bullets each.
-- Skills go in a single list, without categories.
-- Adapt the summary and the project order to the job, not the whole CV.
+- Only 2 projects, well explained: a plain title and 3 or 4 bullets each, covering the problem, what was done and the result.
+- Skills go in a single list of 14 at most, without categories: concepts first, then a few essential tools and languages. Niche tools go only in the bullets, unless the ad asks for them.
+- Adapt the summary and the choice of projects to the job, not the whole CV.
 - Everything must be defensible in an interview.
 
 Projects to highlight by type of job:
@@ -84,6 +84,7 @@ Individual contribution: TO FILL IN
 |---|---|---|---|
 | MON1 | Pipeline that collects Linux logs and raises alerts on suspicious logins | Report | ok |
 | MON2 | Alerts delivered in under 30 seconds in a test with 5 virtual machines | Report | ok |
+| MON4 | Rules for repeated failed logins and for logins outside working hours | Report | ok |
 | MON3 | Reduced false positives by 40% | Old CV | confirm |
 
 ### Second-hand marketplace (personal, 2024)
@@ -91,13 +92,14 @@ Individual contribution: TO FILL IN
 | ID | Fact | Source | Status |
 |---|---|---|---|
 | MKT1 | Marketplace with listings, search and messaging, built with Django and PostgreSQL | Repository | ok |
+| MKT3 | Role-based permissions for buyers, sellers and moderators | Repository | ok |
 | MKT2 | Automated tests and deployment with GitHub Actions and Docker | Repository | ok |
 
 ## Skills
 
 The scripts read every line that starts with `- Allowed:`.
 
-- Allowed: Python, JavaScript, React, Django, SQL, PostgreSQL, Bash, Linux, Docker, GitHub Actions, Burp Suite, OWASP Top 10
+- Allowed: Web Application Security Testing, Access Control Testing, Secure Development, Log Monitoring, CI/CD, Python, JavaScript, React, Django, SQL, PostgreSQL, Bash, Linux, Docker, GitHub Actions, Burp Suite, OWASP Top 10
 - Unconfirmed, do not use: Kubernetes
 - No experience: Terraform
 

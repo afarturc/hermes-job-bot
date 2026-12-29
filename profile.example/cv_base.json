@@ -7,9 +7,9 @@
   "projects": {
     "scanner": {"title": "Web Security Testing", "note": "Coursework, pair project", "prefix": "SCAN"},
     "monitoring": {"title": "Log Monitoring Pipeline", "note": "Coursework, group project", "prefix": "MON"},
-    "marketplace": {"title": "Second-Hand Marketplace", "note": "Personal project", "prefix": "MKT"}
+    "marketplace": {"title": "Second-Hand Marketplace", "note": "Personal project", "prefix": "MKT", "url": "https://example.com/marketplace"}
   },
   "languages": "English (native), Spanish (fluent)",
-  "certificates": ["Example Cloud Practitioner"],
+  "certificates": [{"name": "Example Cloud Practitioner", "url": "https://example.com/certificate"}],
   "forbidden_terms": ["SecretClient"]
 }

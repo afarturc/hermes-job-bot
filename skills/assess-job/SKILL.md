@@ -50,4 +50,4 @@ Location | work model | seniority | salary
 **Questions**
 - 3 at most, only those that could change the recommendation
 
-**Projects to highlight in the CV:** the 2 to 4 most relevant
+**Projects to highlight in the CV:** the 2 most relevant
