@@ -4,6 +4,8 @@ services:
     container_name: hermes-job-bot
     restart: unless-stopped
     command: ["gateway", "run"]
+    # Fixed DNS: without it, the bot goes offline when a laptop changes networks.
+    dns: ["1.1.1.1", "9.9.9.9"]
     environment:
       HERMES_UID: "${HERMES_UID:?run ./install.sh}"
       HERMES_GID: "${HERMES_GID:?run ./install.sh}"

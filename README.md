@@ -82,6 +82,11 @@ docker compose run --rm hermes model
 docker compose up -d
 ```
 
+## Troubleshooting
+
+- **The container is up but the bot is offline:** look for `Temporary failure in name resolution` in `hermes-data/logs/gateway.log`. The bot uses the Cloudflare and Quad9 DNS servers set in `docker-compose.yml`. If your network blocks external DNS, replace them with your own and run `docker compose up -d`.
+- **The bot does not answer:** it only works while the computer is on, awake and online.
+
 ## Folders
 
 | Folder | Contents | Can the bot change it? | In Git? |
